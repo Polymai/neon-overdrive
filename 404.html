@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <title>Neon Overdrive — Neon Cyberpunk Lane-Runner Arcade Game</title>
+    <meta
+      name="description"
+      content="Neon Overdrive is a browser-based neon cyberpunk arcade flyer. Steer your ship between glowing lanes, dodge red barriers, grab green energy orbs, and dash through a warp-speed grid for the highest score."
+    />
+    <meta name="theme-color" content="#05030f" />
+    <meta name="color-scheme" content="dark" />
+
+    <!-- Open Graph / Twitter -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Neon Overdrive — Neon Cyberpunk Arcade Flyer" />
+    <meta
+      property="og:description"
+      content="Dodge red barriers, collect green orbs, and dash through a warp-speed neon grid. A fast WebGL arcade game you can play in the browser."
+    />
+    <meta property="og:image" content="assets/favicon.svg" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Neon Overdrive" />
+    <meta
+      name="twitter:description"
+      content="A neon cyberpunk lane-runner. Steer, dash, and survive the warp grid."
+    />
+
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="apple-touch-icon" href="assets/favicon.svg" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Rajdhani:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Neon Overdrive",
+        "description": "A neon cyberpunk lane-runner arcade game. Steer between glowing lanes, dodge red barriers, collect green energy orbs, and dash through a warp-speed grid for the highest score.",
+        "genre": ["Arcade", "Action", "Endless Runner"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Web browser",
+        "gamePlatform": "Web",
+        "playMode": "SinglePlayer",
+        "inLanguage": "en"
+      }
+    </script>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <!-- Frontend-safe Supabase config; sets window.__SUPABASE_CONFIG__ before modules -->
+    <script src="data/supabaseConfig.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL stage: scene.js appends the renderer canvas here -->
+      <div id="stage" aria-hidden="true"></div>
+
+      <!-- Heads-up display -->
+      <div class="hud" role="status" aria-live="polite">
+        <div class="hud-top">
+          <div class="brand">
+            <h1 class="wordmark">Neon Overdrive</h1>
+            <p class="tagline">Outrun the grid</p>
+          </div>
+          <div class="stats">
+            <div class="stat stat--score">
+              <span class="stat-label">Score</span>
+              <span class="stat-value" id="score-value">000000</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Best</span>
+              <span class="stat-value" id="best-value">000000</span>
+            </div>
+            <div class="stat stat--orbs">
+              <span class="stat-label">Orbs</span>
+              <span class="stat-value" id="orb-value">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Velocity</span>
+              <span class="stat-value" id="speed-value">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-meter">
+          <span class="stat-label" id="dash-label">Dash Ready</span>
+          <div class="dash-track"><div id="dash-fill" class="is-ready"></div></div>
+        </div>
+
+        <div class="hud-bottom">
+          <p id="controls-hint">
+            <kbd>←</kbd><kbd>→</kbd> steer &nbsp;•&nbsp; <kbd>↑</kbd> jump &nbsp;•&nbsp;
+            <kbd>Space</kbd> dash &nbsp;•&nbsp; <kbd>F</kbd> shoot &nbsp;•&nbsp; <kbd>R</kbd> restart
+          </p>
+          <div class="pads" aria-label="Touch controls">
+            <div class="pad-group">
+              <button type="button" class="pad" id="pad-left" aria-label="Steer left">◀</button>
+              <button type="button" class="pad" id="pad-right" aria-label="Steer right">▶</button>
+            </div>
+            <div class="pad-group">
+              <button type="button" class="pad pad--jump" id="pad-jump" aria-label="Jump">JUMP</button>
+              <button type="button" class="pad pad--dash" id="pad-dash" aria-label="Dash">DASH</button>
+              <button type="button" class="pad pad--fire" id="pad-fire" aria-label="Shoot">FIRE</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start overlay -->
+      <div class="overlay is-visible" id="start-overlay" aria-hidden="false">
+        <div class="panel">
+          <h2>Neon Overdrive</h2>
+          <p class="lede">
+            Pilot your craft across the seven-lane grid. Dodge, jump, or blast the red
+            barriers, bank energy orbs, and dash through the warp as the speed climbs.
+          </p>
+          <ul class="legend">
+            <li><span class="dot dot--red"></span> Red barriers — dodge, jump, or shoot</li>
+            <li><span class="dot dot--green"></span> Green orbs — collect</li>
+            <li><span class="dot dot--cyan"></span> Dash &amp; jump — slip past danger</li>
+          </ul>
+          <section class="board" aria-label="Global leaderboard">
+            <h3 class="board-title">Global Top</h3>
+            <ol class="scorelist" id="global-start"></ol>
+          </section>
+          <button type="button" class="btn" id="start-btn">Launch Run</button>
+        </div>
+      </div>
+
+      <!-- Game-over overlay (blurred backdrop) -->
+      <div class="overlay" id="gameover-overlay" aria-hidden="true">
+        <div class="panel">
+          <h2>Run Ended</h2>
+          <span id="newbest-badge" hidden>New Best</span>
+          <div class="final-grid">
+            <div>
+              <span class="stat-label">Score</span>
+              <strong id="final-score">000000</strong>
+            </div>
+            <div>
+              <span class="stat-label">Orbs</span>
+              <strong id="final-orbs">0</strong>
+            </div>
+            <div>
+              <span class="stat-label">Best</span>
+              <strong id="final-best">000000</strong>
+            </div>
+          </div>
+          <p class="rank-line" id="rank-line"></p>
+          <form class="submit-row" id="submit-form" hidden>
+            <input
+              type="text"
+              id="player-name"
+              class="name-input"
+              maxlength="16"
+              placeholder="Your tag"
+              aria-label="Player tag for the global leaderboard"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="submit" class="btn btn--sm" id="submit-btn">Submit Score</button>
+          </form>
+          <p class="submit-status" id="submit-status" role="status" aria-live="polite" data-kind="idle"></p>
+          <section class="board" aria-label="Global leaderboard">
+            <h3 class="board-title">Global Top</h3>
+            <ol class="scorelist" id="global-end"></ol>
+          </section>
+          <button type="button" class="btn" id="restart-btn">Run Again</button>
+        </div>
+      </div>
+
+      <!-- Reusable full-screen loader for blocking network actions -->
+      <div class="app-loader" id="app-loader" role="status" aria-live="polite" aria-busy="false" aria-hidden="true">
+        <div class="loader-spinner"></div>
+        <p class="loader-text" id="app-loader-text">Working…</p>
+      </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
